@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Score Squares</title>
+<style>
+  :root {
+    --bg: #0f1419;
+    --panel: #1a212b;
+    --panel-2: #232c39;
+    --line: #313d4f;
+    --text: #e6edf3;
+    --muted: #8b98a9;
+    --accent: #ffb000;
+    --accent-2: #3fb950;
+    --win: #ffb000;
+    --danger: #f85149;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #1b2532 0%, var(--bg) 60%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px 64px;
+  }
+  h1 {
+    text-align: center;
+    margin: 8px 0 4px;
+    font-size: 30px;
+    letter-spacing: 0.5px;
+  }
+  h1 .pin { color: var(--accent); }
+  .tagline { text-align: center; color: var(--muted); margin: 0 0 28px; font-size: 14px; }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin: 0 auto 20px;
+  }
+  .card h2 { margin: 0 0 14px; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  .card h2 .num {
+    background: var(--accent); color: #1a212b; width: 24px; height: 24px;
+    border-radius: 50%; display: inline-grid; place-items: center; font-size: 13px; font-weight: 700;
+  }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+  input[type="text"], input[type="number"], textarea {
+    width: 100%; background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+    border-radius: 8px; padding: 10px 12px; font-size: 15px; font-family: inherit;
+  }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 90px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; }
+  .row > div { flex: 1 1 200px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  button {
+    background: var(--accent); color: #1a212b; border: none; border-radius: 8px;
+    padding: 11px 18px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit;
+    transition: filter .12s ease, transform .04s ease;
+  }
+  button:hover { filter: brightness(1.08); }
+  button:active { transform: translateY(1px); }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button.ghost:hover { border-color: var(--accent); filter: none; }
+  button.danger { background: transparent; color: var(--danger); border: 1px solid var(--line); }
+  button.danger:hover { border-color: var(--danger); }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
+  .spacer { flex: 1; }
+
+  /* chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px;
+    padding: 5px 10px 5px 12px; font-size: 13px; display: inline-flex; align-items: center; gap: 8px;
+  }
+  .chip button { background: none; color: var(--muted); padding: 0; font-size: 16px; line-height: 1; font-weight: 700; }
+  .chip button:hover { color: var(--danger); filter: none; }
+  .chip .seed { color: var(--accent); font-weight: 700; font-size: 11px; }
+
+  /* board */
+  #boardCard { overflow-x: auto; }
+  .board-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+  .legend { font-size: 12px; color: var(--muted); }
+  .board-scroll { display: flex; justify-content: center; }
+  .axis-top { text-align: center; color: var(--accent); font-weight: 700; letter-spacing: 2px; text-transform: uppercase; font-size: 13px; margin-bottom: 6px; }
+  .board-flex { display: flex; align-items: stretch; gap: 6px; }
+  .axis-left {
+    writing-mode: vertical-rl; transform: rotate(180deg); text-align: center;
+    color: var(--accent-2); font-weight: 700; letter-spacing: 2px; text-transform: uppercase; font-size: 13px;
+    display: grid; place-items: center; padding: 0 2px;
+  }
+  table.board { border-collapse: separate; border-spacing: 4px; }
+  table.board td, table.board th { width: 76px; height: 56px; text-align: center; }
+  table.board th {
+    color: var(--muted); font-size: 18px; font-weight: 700;
+  }
+  table.board th.col-h { color: var(--accent); }
+  table.board th.row-h { color: var(--accent-2); }
+  table.board td.cell {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
+    font-size: 12.5px; padding: 4px; vertical-align: middle; line-height: 1.2; word-break: break-word;
+    position: relative;
+  }
+  table.board td.cell.win {
+    background: linear-gradient(180deg, #4a3a00, #2c2300);
+    border-color: var(--win); box-shadow: 0 0 0 2px var(--win) inset;
+    color: #fff; font-weight: 600;
+  }
+  td.cell .badge {
+    position: absolute; top: -8px; right: -6px; background: var(--win); color: #1a212b;
+    font-size: 10px; font-weight: 800; border-radius: 999px; padding: 1px 6px; white-space: nowrap;
+  }
+  .corner { color: var(--muted); font-size: 10px; line-height: 1.1; }
+
+  /* periods / scoring */
+  .period-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .period-tabs button {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line); font-weight: 600;
+  }
+  .period-tabs button.active { background: var(--accent); color: #1a212b; border-color: var(--accent); }
+  .period-tabs button.done { border-color: var(--accent-2); }
+  .period-tabs button.done::after { content: " ✓"; color: var(--accent-2); }
+  .period-tabs button.active.done::after { color: #1a212b; }
+  .score-row { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
+  .score-row > div { flex: 1 1 140px; }
+
+  /* results */
+  table.results { width: 100%; border-collapse: collapse; }
+  table.results th, table.results td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  table.results th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+  table.results td.winner { color: var(--accent); font-weight: 700; }
+  .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 18px; }
+
+  .hidden { display: none; }
+  .pill { display: inline-block; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12px; color: var(--muted); }
+  @media (max-width: 560px) {
+    table.board td, table.board th { width: 58px; height: 50px; }
+    table.board td.cell { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><span class="pin">●</span> Score Squares</h1>
+  <p class="tagline">Guess the end-of-period score. 10×10 grid, randomly drawn.</p>
+
+  <!-- SETUP -->
+  <div class="card" id="setupCard">
+    <h2><span class="num">1</span> Set up the game</h2>
+    <div class="row">
+      <div>
+        <label for="teamRow">Team A <span class="pill">rows ↕</span></label>
+        <input type="text" id="teamRow" placeholder="e.g. Lakers" maxlength="24" />
+      </div>
+      <div>
+        <label for="teamCol">Team B <span class="pill">columns ↔</span></label>
+        <input type="text" id="teamCol" placeholder="e.g. Celtics" maxlength="24" />
+      </div>
+    </div>
+
+    <div style="margin-top:16px;">
+      <label for="playerInput">Players</label>
+      <div style="display:flex; gap:10px;">
+        <input type="text" id="playerInput" placeholder="Type a name, press Enter" maxlength="24" />
+        <button id="addPlayerBtn" type="button">Add</button>
+      </div>
+      <div class="hint">Tip: paste many names at once (commas or new lines) into the box and press Enter.</div>
+      <div class="chips" id="playerChips"></div>
+    </div>
+
+    <div class="actions">
+      <span class="hint" id="seedHint"></span>
+      <span class="spacer"></span>
+      <button class="ghost" id="loadSampleBtn" type="button">Load sample players</button>
+      <button id="generateBtn" type="button">Draw the grid →</button>
+    </div>
+  </div>
+
+  <!-- BOARD -->
+  <div class="card hidden" id="boardCard">
+    <div class="board-head">
+      <h2 style="margin:0;"><span class="num">2</span> The grid</h2>
+      <div class="legend" id="distLegend"></div>
+    </div>
+    <div class="axis-top" id="axisTop">Team B</div>
+    <div class="board-scroll">
+      <div class="board-flex">
+        <div class="axis-left" id="axisLeft">Team A</div>
+        <table class="board" id="boardTable"></table>
+      </div>
+    </div>
+    <div class="actions">
+      <span class="hint">Numbers were drawn at random — your square's score was unknown until now.</span>
+      <span class="spacer"></span>
+      <button class="ghost" id="redrawBtn" type="button">Re-draw</button>
+      <button class="danger" id="resetBtn" type="button">New game</button>
+    </div>
+  </div>
+
+  <!-- SCORING -->
+  <div class="card hidden" id="scoreCard">
+    <h2><span class="num">3</span> Record a period's score</h2>
+    <div class="period-tabs" id="periodTabs"></div>
+    <div class="score-row">
+      <div>
+        <label id="scoreRowLabel">Team A</label>
+        <input type="number" id="scoreRow" min="0" placeholder="0" inputmode="numeric" />
+      </div>
+      <div style="flex:0 0 24px; text-align:center; padding-bottom:10px; color:var(--muted); font-size:20px;">–</div>
+      <div>
+        <label id="scoreColLabel">Team B</label>
+        <input type="number" id="scoreCol" min="0" placeholder="0" inputmode="numeric" />
+      </div>
+      <div style="flex:0 0 auto;">
+        <button id="recordBtn" type="button">Find the winner</button>
+      </div>
+    </div>
+    <div class="hint" id="scoreHint" style="margin-top:10px;"></div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="card hidden" id="resultsCard">
+    <h2><span class="num">4</span> Winners</h2>
+    <table class="results" id="resultsTable"></table>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORE_KEY = "score-squares-v1";
+  var PERIODS = ["Q1", "Q2", "Q3", "Q4", "Final", "OT"];
+
+  // ---- state ----
+  var state = load() || {
+    teamRow: "",
+    teamCol: "",
+    players: [],     // array of names
+    grid: null,      // 10x10 array of player names, or null
+    rowDigits: null, // permutation of 0-9 (down the side)
+    colDigits: null, // permutation of 0-9 (across the top)
+    results: {},     // period -> { scoreRow, scoreCol, r, c, winner }
+    activePeriod: "Q1"
+  };
+
+  // ---- helpers ----
+  function load() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY)); }
+    catch (e) { return null; }
+  }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function $(id) { return document.getElementById(id); }
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  // ---- setup: players ----
+  function renderPlayers() {
+    var box = $("playerChips");
+    box.innerHTML = "";
+    state.players.forEach(function (name, i) {
+      var chip = document.createElement("span");
+      chip.className = "chip";
+      chip.innerHTML = esc(name) + ' <button type="button" title="Remove" data-i="' + i + '">×</button>';
+      box.appendChild(chip);
+    });
+    var n = state.players.length;
+    $("seedHint").textContent = n
+      ? n + " player" + (n === 1 ? "" : "s") + " · " + per(n)
+      : "";
+    save();
+  }
+  function per(n) {
+    if (n === 0) return "";
+    var base = Math.floor(100 / n);
+    var extra = 100 % n;
+    if (extra === 0) return base + " squares each";
+    return base + "–" + (base + 1) + " squares each";
+  }
+  function addPlayers(raw) {
+    var parts = String(raw).split(/[,\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    parts.forEach(function (name) {
+      if (name.length > 24) name = name.slice(0, 24);
+      // allow duplicates? skip exact dupes to avoid confusion
+      if (state.players.indexOf(name) === -1) state.players.push(name);
+    });
+    renderPlayers();
+  }
+
+  $("addPlayerBtn").addEventListener("click", function () {
+    addPlayers($("playerInput").value);
+    $("playerInput").value = "";
+    $("playerInput").focus();
+  });
+  $("playerInput").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); $("addPlayerBtn").click(); }
+  });
+  $("playerChips").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-i]");
+    if (!b) return;
+    state.players.splice(parseInt(b.getAttribute("data-i"), 10), 1);
+    renderPlayers();
+  });
+  $("teamRow").addEventListener("input", function () { state.teamRow = this.value; save(); syncAxisLabels(); });
+  $("teamCol").addEventListener("input", function () { state.teamCol = this.value; save(); syncAxisLabels(); });
+  $("loadSampleBtn").addEventListener("click", function () {
+    addPlayers("Danny, Alex, Sam, Jordan, Casey, Taylor, Morgan, Riley");
+  });
+
+  // ---- generate grid ----
+  function generate() {
+    if (state.players.length === 0) { alert("Add at least one player first."); return; }
+    // build 100 assignments distributed as evenly as possible
+    var assignments = [];
+    var i = 0;
+    while (assignments.length < 100) {
+      assignments.push(state.players[i % state.players.length]);
+      i++;
+    }
+    assignments = shuffle(assignments);
+    var grid = [];
+    for (var r = 0; r < 10; r++) {
+      grid.push(assignments.slice(r * 10, r * 10 + 10));
+    }
+    state.grid = grid;
+    state.rowDigits = shuffle([0,1,2,3,4,5,6,7,8,9]);
+    state.colDigits = shuffle([0,1,2,3,4,5,6,7,8,9]);
+    state.results = {};
+    state.activePeriod = "Q1";
+    save();
+    renderAll();
+    $("boardCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  $("generateBtn").addEventListener("click", generate);
+  $("redrawBtn").addEventListener("click", function () {
+    if (Object.keys(state.results).length &&
+        !confirm("Re-draw the grid and clear recorded winners?")) return;
+    generate();
+  });
+  $("resetBtn").addEventListener("click", function () {
+    if (!confirm("Start a brand new game? This clears everything.")) return;
+    state = { teamRow: "", teamCol: "", players: [], grid: null, rowDigits: null,
+              colDigits: null, results: {}, activePeriod: "Q1" };
+    save();
+    renderAll();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  // ---- board render ----
+  function teamRowName() { return state.teamRow.trim() || "Team A"; }
+  function teamColName() { return state.teamCol.trim() || "Team B"; }
+  function syncAxisLabels() {
+    $("axisTop").textContent = teamColName();
+    $("axisLeft").textContent = teamRowName();
+    $("scoreRowLabel").textContent = teamRowName();
+    $("scoreColLabel").textContent = teamColName();
+  }
+
+  function winningCellFor(period) {
+    var res = state.results[period];
+    if (!res) return null;
+    return res.r + "," + res.c;
+  }
+
+  function renderBoard() {
+    var t = $("boardTable");
+    t.innerHTML = "";
+
+    // map of "r,c" -> array of period labels won there
+    var wins = {};
+    Object.keys(state.results).forEach(function (p) {
+      var res = state.results[p];
+      var k = res.r + "," + res.c;
+      (wins[k] = wins[k] || []).push(p);
+    });
+
+    // header row: corner + column digits
+    var thead = document.createElement("tr");
+    var corner = document.createElement("th");
+    corner.innerHTML = '<div class="corner">' + esc(teamRowName()) + ' ↓<br>' + esc(teamColName()) + ' →</div>';
+    thead.appendChild(corner);
+    for (var c = 0; c < 10; c++) {
+      var th = document.createElement("th");
+      th.className = "col-h";
+      th.textContent = state.colDigits[c];
+      thead.appendChild(th);
+    }
+    t.appendChild(thead);
+
+    for (var r = 0; r < 10; r++) {
+      var tr = document.createElement("tr");
+      var rh = document.createElement("th");
+      rh.className = "row-h";
+      rh.textContent = state.rowDigits[r];
+      tr.appendChild(rh);
+      for (var cc = 0; cc < 10; cc++) {
+        var td = document.createElement("td");
+        td.className = "cell";
+        var key = r + "," + cc;
+        td.textContent = state.grid[r][cc];
+        if (wins[key]) {
+          td.className += " win";
+          var badge = document.createElement("span");
+          badge.className = "badge";
+          badge.textContent = wins[key].join(", ");
+          td.appendChild(badge);
+        }
+        tr.appendChild(td);
+      }
+      t.appendChild(tr);
+    }
+
+    // distribution legend
+    var counts = {};
+    state.grid.forEach(function (row) { row.forEach(function (n) { counts[n] = (counts[n] || 0) + 1; }); });
+    var min = Infinity, max = -Infinity;
+    Object.keys(counts).forEach(function (k) { min = Math.min(min, counts[k]); max = Math.max(max, counts[k]); });
+    $("distLegend").textContent = state.players.length + " players · " +
+      (min === max ? min + " squares each" : min + "–" + max + " squares each");
+  }
+
+  // ---- periods / scoring ----
+  function renderPeriodTabs() {
+    var box = $("periodTabs");
+    box.innerHTML = "";
+    PERIODS.forEach(function (p) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = p;
+      if (p === state.activePeriod) b.className = "active";
+      if (state.results[p]) b.className += " done";
+      b.addEventListener("click", function () {
+        state.activePeriod = p;
+        save();
+        renderScoring();
+      });
+      box.appendChild(b);
+    });
+  }
+  function renderScoring() {
+    renderPeriodTabs();
+    var res = state.results[state.activePeriod];
+    $("scoreRow").value = res ? res.scoreRow : "";
+    $("scoreCol").value = res ? res.scoreCol : "";
+    if (res) {
+      $("scoreHint").innerHTML = "Recorded: <strong>" + esc(teamRowName()) + " " + res.scoreRow +
+        " – " + res.scoreCol + " " + esc(teamColName()) + "</strong> → square [" +
+        (res.scoreRow % 10) + "," + (res.scoreCol % 10) + "] → winner <strong style='color:var(--accent)'>" +
+        esc(res.winner) + "</strong>. Re-enter to update.";
+    } else {
+      $("scoreHint").textContent = "Enter the score at the end of " + state.activePeriod + ".";
+    }
+  }
+  $("recordBtn").addEventListener("click", function () {
+    var sr = $("scoreRow").value, sc = $("scoreCol").value;
+    if (sr === "" || sc === "") { alert("Enter both scores."); return; }
+    sr = parseInt(sr, 10); sc = parseInt(sc, 10);
+    if (isNaN(sr) || isNaN(sc) || sr < 0 || sc < 0) { alert("Scores must be 0 or more."); return; }
+    var dr = sr % 10, dc = sc % 10;
+    var r = state.rowDigits.indexOf(dr);
+    var c = state.colDigits.indexOf(dc);
+    var winner = state.grid[r][c];
+    state.results[state.activePeriod] = { scoreRow: sr, scoreCol: sc, r: r, c: c, winner: winner };
+    save();
+    renderAll();
+    // keep current period visible
+    renderScoring();
+  });
+
+  // ---- results table ----
+  function renderResults() {
+    var t = $("resultsTable");
+    var keys = PERIODS.filter(function (p) { return state.results[p]; });
+    if (!keys.length) {
+      t.innerHTML = '<tr><td class="empty">No winners yet — record a score above.</td></tr>';
+      return;
+    }
+    var html = "<tr><th>Period</th><th>Score</th><th>Square</th><th>Winner</th></tr>";
+    keys.forEach(function (p) {
+      var res = state.results[p];
+      html += "<tr><td>" + esc(p) + "</td><td>" +
+        esc(teamRowName()) + " " + res.scoreRow + " – " + res.scoreCol + " " + esc(teamColName()) +
+        '</td><td><span class="pill">[' + (res.scoreRow % 10) + "," + (res.scoreCol % 10) + ']</span></td>' +
+        '<td class="winner">' + esc(res.winner) + "</td></tr>";
+    });
+    t.innerHTML = html;
+  }
+
+  // ---- master render ----
+  function renderAll() {
+    syncAxisLabels();
+    $("teamRow").value = state.teamRow;
+    $("teamCol").value = state.teamCol;
+    renderPlayers();
+
+    var hasGrid = !!state.grid;
+    $("boardCard").classList.toggle("hidden", !hasGrid);
+    $("scoreCard").classList.toggle("hidden", !hasGrid);
+    $("resultsCard").classList.toggle("hidden", !hasGrid);
+    if (hasGrid) {
+      renderBoard();
+      renderScoring();
+      renderResults();
+    }
+  }
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
